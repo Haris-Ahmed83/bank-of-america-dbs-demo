@@ -73,7 +73,12 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="password" className="block text-sm font-semibold text-slate-700">Password</label>
-              <span className="text-xs font-semibold text-[#0047AB]">Demo login</span>
+              <Link
+                href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : "/forgot-password"}
+                className="text-xs font-semibold text-[#0047AB] hover:text-[#E31837] hover:underline transition-colors"
+              >
+                Forgot password?
+              </Link>
             </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">

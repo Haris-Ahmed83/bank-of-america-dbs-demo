@@ -92,6 +92,17 @@ Flow:
 4. Unverified customers trying to sign in get `EMAIL_NOT_VERIFIED` and are redirected to `/verify-email`.
 5. `/profile` shows the email verification badge.
 
+### Forgot / reset password (email OTP)
+
+Every account role (customer, operations, admin) can reset its password with an email OTP:
+
+1. The **Forgot password?** link on the login card opens `/forgot-password` (the typed email is carried over).
+2. `POST /api/auth/forgot-password` sends a branded 6-digit code (60 second cooldown, max 5 per hour per account, max 12 per hour per IP). Unknown emails get the same generic response so accounts cannot be enumerated.
+3. `POST /api/auth/reset-password` verifies the code (5 minute expiry, 5 attempts, single use), hashes the new password, unlocks a locked account, marks the email verified if it was not already and sends an in-app security notification. It does not start a session; the customer signs in with the new password.
+4. Password rule for reset: at least 8 characters, including a letter and a number.
+
+Note: the seeded demo accounts use `@dbs.pk` addresses that cannot receive real mail, so on the live site (real email mode) password reset works for accounts registered with real email addresses. With `EMAIL_DEMO_MODE=true` the code is shown on screen and works for any account.
+
 Provider: **Brevo transactional email API** (free plan: 300 emails/day, no card).
 
 | Variable | Example | Notes |

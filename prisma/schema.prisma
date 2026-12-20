@@ -46,7 +46,7 @@ model Session {
 model OtpCode {
   id         String   @id @default(cuid())
   userId     String
-  purpose    String   // LOGIN, TRANSFER, EMAIL_VERIFY
+  purpose    String   // LOGIN, TRANSFER, EMAIL_VERIFY, PASSWORD_RESET
   codeHash   String
   expiresAt  DateTime
   consumedAt DateTime?
