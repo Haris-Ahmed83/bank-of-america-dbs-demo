@@ -17,7 +17,8 @@ const schema = z.object({
 });
 
 function transferMetaHash(payload: { fromAccountId: string; toAccountNumber: string; amountPaisa: number; idempotencyKey: string }) {
-  return crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  // Must stay identical to the hash recomputed in the confirm route.
+  return crypto.createHash("sha256").update(`${payload.fromAccountId}|${payload.toAccountNumber}|${payload.amountPaisa}|${payload.idempotencyKey}`).digest("hex");
 }
 
 export async function GET() {
