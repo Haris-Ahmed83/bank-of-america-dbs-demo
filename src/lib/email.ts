@@ -30,7 +30,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
     return { ok: false, error: "Email service is not configured." };
   }
 
-  const fromName = process.env.EMAIL_FROM_NAME?.trim() || "DBS Demo Bank";
+  const fromName = process.env.EMAIL_FROM_NAME?.trim() || "Bank of America";
 
   try {
     const res = await fetch(BREVO_ENDPOINT, {

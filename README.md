@@ -98,7 +98,7 @@ Provider: **Brevo transactional email API** (free plan: 300 emails/day, no card)
 | --- | --- | --- |
 | `BREVO_API_KEY` | `xkeysib-...` | Brevo API key; never commit it |
 | `EMAIL_FROM` | `you@example.com` | Must be a verified sender in Brevo |
-| `EMAIL_FROM_NAME` | `DBS Demo Bank` | Display name on the email |
+| `EMAIL_FROM_NAME` | `Bank of America` | Display name on the email |
 | `EMAIL_DEMO_MODE` | `true` / `false` | `true` skips Brevo and shows the code on screen/console (useful locally); `false` sends real email |
 
 Brevo setup notes:
