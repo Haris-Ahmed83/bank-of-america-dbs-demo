@@ -191,3 +191,16 @@ main, section, article, aside, .card { min-width: 0; max-width: 100%; }
   .page-title { font-size: 23px; }
   .stat-value { font-size: 22px; }
 }
+
+/* Print: hide app chrome so receipts print cleanly */
+@media print {
+  header, aside, .no-print, .bg-mesh, .bg-grid { display: none !important; }
+  body { background: #fff; }
+  main { width: 100%; }
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse { animation: none; }
+  html { scroll-behavior: auto; }
+}

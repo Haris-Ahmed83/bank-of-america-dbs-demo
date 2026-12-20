@@ -34,9 +34,11 @@ Use Ali and Sara in two browser sessions/tabs to try same-bank transfers end-to-
 - Registration with profile photo, login, role-based access (Customer / Operations / Admin)
 - Account opening application, document upload (CNIC front/back), mock KYC verification, operations review and approval
 - Mock CBS account creation and activation on approval
-- Beneficiaries, bank-ID based transfers with idempotency and OTP confirmation
+- Beneficiaries (add, edit, delete), transfers to own accounts or saved beneficiaries with idempotency and OTP confirmation
+- Bill payments and mobile top-ups (demo billers)
+- Transaction history with search and date/amount/type filters, printable/PDF receipts, account details and PDF/CSV statements
 - Transfer history, in-app notifications, audit logs
-- Admin account management (add balance, freeze/unfreeze, close, delete)
+- Admin account management (add balance, freeze/unfreeze, close, delete), user management (freeze/unfreeze users) and transaction monitoring
 - Mobile-optimized UI
 
 ## Run locally

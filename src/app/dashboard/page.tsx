@@ -5,16 +5,17 @@ import { prisma } from "@/lib/prisma";
 import { formatPKR } from "@/lib/format";
 import Link from "next/link";
 import { seedDemoData } from "@/lib/seed";
+import { getUserTransactions, txKindLabel } from "@/lib/transactions";
 
 export default async function DashboardPage() {
   await seedDemoData().catch(() => null);
   const user = await requireUserPage();
 
   if (user.role === "CUSTOMER") {
-    const [accounts, applications, transfers, notifications] = await Promise.all([
+    const [accounts, applications, recentTxns, notifications] = await Promise.all([
       prisma.cbsAccount.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } }),
       prisma.accountApplication.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 5 }),
-      prisma.transferRequest.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 5 }),
+      getUserTransactions(user.id, { limit: 6 }),
       prisma.notification.count({ where: { userId: user.id, readAt: null } }),
     ]);
     const total = accounts.reduce((s, a) => s + a.availableBalance, 0);
@@ -23,7 +24,7 @@ export default async function DashboardPage() {
         user={user}
         title={`Good day, ${user.fullName.split(" ")[0]}`}
         subtitle="Here’s a summary of your accounts and recent activity."
-        actions={<><Link href="/transfers/new" className="btn btn-primary">Transfer money</Link><Link href="/applications/new" className="btn btn-secondary">Open an account</Link></>}
+        actions={<><Link href="/transfers" className="btn btn-primary">Transfer money</Link><Link href="/applications/new" className="btn btn-secondary">Open an account</Link></>}
       >
         <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
           <div className="card p-4 sm:p-5">
@@ -84,6 +85,7 @@ export default async function DashboardPage() {
                       <div className="md:text-right min-w-0">
                         <div className="text-xs font-bold uppercase tracking-[0.08em] text-slate-500">Available balance</div>
                         <div className="text-[22px] sm:text-[28px] font-extrabold text-[#012169] mt-1 tracking-tight break-words">{formatPKR(a.availableBalance)}</div>
+                        <Link href={`/accounts/${a.id}`} className="inline-block text-sm font-bold mt-2">View details &amp; statement</Link>
                       </div>
                     </div>
                   ))}
@@ -95,25 +97,27 @@ export default async function DashboardPage() {
           <div className="card overflow-hidden">
             <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 bg-white/60">
               <div>
-                <h2 className="section-title">Recent transfers</h2>
-                <p className="text-sm text-slate-500 mt-1">Your latest same-bank activity.</p>
+                <h2 className="section-title">Recent transactions</h2>
+                <p className="text-sm text-slate-500 mt-1">Your latest account activity.</p>
               </div>
-              <Link href="/transfers" className="text-sm font-bold text-[#0047AB] hover:text-[#E31837]">View all</Link>
+              <Link href="/transactions" className="text-sm font-bold text-[#0047AB] hover:text-[#E31837]">View all</Link>
             </div>
             <div className="p-5">
-              {transfers.length === 0 ? <div className="text-sm text-slate-500 py-6">No transfers yet.</div> : (
+              {recentTxns.length === 0 ? <div className="text-sm text-slate-500 py-6">No transactions yet.</div> : (
                 <div className="space-y-0">
-                  {transfers.map((t) => (
-                    <div key={t.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-4 border-b border-slate-100 last:border-0 last:pb-0 first:pt-0">
+                  {recentTxns.map((t) => (
+                    <Link key={t.reference} href={`/transactions/${encodeURIComponent(t.reference)}`} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4 py-4 border-b border-slate-100 last:border-0 last:pb-0 first:pt-0 no-underline hover:no-underline text-inherit">
                       <div className="min-w-0">
-                        <div className="font-semibold text-slate-900 break-all">To {t.toAccountNumber}</div>
-                        <div className="text-xs text-slate-500 mt-1">{new Date(t.createdAt).toLocaleString("en-PK")}</div>
+                        <div className="font-semibold text-slate-900 break-words">{txKindLabel(t.rawType, t.ownTransfer)}{t.description ? ` - ${t.description}` : ""}</div>
+                        <div className="text-xs text-slate-500 mt-1 break-all">{new Date(t.createdAt).toLocaleString("en-PK")} - {t.reference}</div>
                       </div>
                       <div className="text-left sm:text-right shrink-0">
-                        <div className="font-bold text-slate-900">{formatPKR(t.amount)}</div>
+                        <div className={`font-bold ${t.direction === "CREDIT" && !t.ownTransfer ? "text-[#047857]" : "text-slate-900"}`}>
+                          {t.direction === "CREDIT" && !t.ownTransfer ? "+" : t.ownTransfer ? "" : "-"}{formatPKR(t.amount)}
+                        </div>
                         <div className="mt-1"><StatusBadge status={t.status} /></div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               )}

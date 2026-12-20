@@ -57,11 +57,17 @@ export async function POST(req: Request) {
   if (toAcct.id === from.id) return NextResponse.json({ error: "Source and destination accounts cannot be the same." }, { status: 400 });
   if (from.availableBalance < amountPaisa) return NextResponse.json({ error: "Insufficient available balance (per CBS)." }, { status: 400 });
 
-  // Validate beneficiary is registered (SRS FR-TRF-003) - allow if registered OR same-bank account exists; we enforce registration for safety
-  const ben = await prisma.beneficiary.findFirst({ where: { userId: user.id, accountNumber: toAcct.accountNumber, status: "ACTIVE" } });
-  if (!ben) return NextResponse.json({ error: "Please add this account as a beneficiary first (same-bank beneficiary required)." }, { status: 400 });
-
-  const toTitle = ben.accountTitle;
+  // Transfers to another of the customer's own accounts do not need a beneficiary.
+  // Any other destination must be a saved, active beneficiary (SRS FR-TRF-003).
+  const isOwnAccount = toAcct.userId === user.id;
+  let toTitle: string;
+  if (isOwnAccount) {
+    toTitle = user.fullName;
+  } else {
+    const ben = await prisma.beneficiary.findFirst({ where: { userId: user.id, accountNumber: toAcct.accountNumber, status: "ACTIVE" } });
+    if (!ben) return NextResponse.json({ error: "Please add this account as a beneficiary first (same-bank beneficiary required)." }, { status: 400 });
+    toTitle = ben.accountTitle;
+  }
   const transfer = await prisma.transferRequest.create({
     data: {
       idempotencyKey: body.idempotencyKey,

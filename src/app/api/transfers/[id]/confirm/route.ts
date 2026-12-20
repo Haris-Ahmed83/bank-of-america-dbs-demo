@@ -44,11 +44,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Source account not found", transfer: updated }, { status: 400 });
   }
 
+  const toAcct = await prisma.cbsAccount.findUnique({ where: { accountNumber: transfer.toAccountNumber } });
+  const isOwnAccount = Boolean(toAcct && toAcct.userId === user.id);
+
   const result = await cbsPostTransfer({
     fromAccountNumber: fromAcct.accountNumber,
     toAccountNumber: transfer.toAccountNumber,
     amountPaisa: transfer.amount,
-    description: transfer.note || "Same-bank transfer",
+    description: transfer.note || (isOwnAccount ? "Transfer between own accounts" : "Same-bank transfer"),
   });
 
   if (!result.ok) {
@@ -68,7 +71,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await audit({ actorId: user.id, actorRole: user.role, action: "TRANSFER_COMPLETED", entityType: "TransferRequest", entityId: id, details: { cbsRef: result.reference, amountPaisa: transfer.amount } });
   await notify(user.id, "TRANSFER", "Transfer successful", `PKR ${(transfer.amount/100).toFixed(2)} was transferred to ${transfer.toAccountNumber}. Reference: ${result.reference}.`);
 
-  const toAcct = await prisma.cbsAccount.findUnique({ where: { accountNumber: transfer.toAccountNumber } });
   if (toAcct?.userId) {
     await notify(toAcct.userId, "TRANSFER_RECEIVED", "Funds received", `You received PKR ${(transfer.amount/100).toFixed(2)} from a same-bank transfer. Reference: ${result.reference}.`);
   }

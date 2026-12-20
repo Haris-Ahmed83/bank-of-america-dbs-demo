@@ -7,9 +7,11 @@ type User = { id: string; email: string; fullName: string; role: string; avatarU
 const navByRole: Record<string, { href: string; label: string; icon: string }[]> = {
   CUSTOMER: [
     { href: "/dashboard", label: "Accounts overview", icon: "M3 10.5 12 3l9 7.5V21H3V10.5Z" },
-    { href: "/profile", label: "My profile", icon: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" },
-    { href: "/beneficiaries", label: "Beneficiaries", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 14v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
+    { href: "/transactions", label: "Transactions", icon: "M4 7h16M4 12h16M4 17h10M18 15l3 3-3 3" },
     { href: "/transfers", label: "Pay & transfer", icon: "M7 7h14l-4-4m4 14H3l4 4" },
+    { href: "/bills", label: "Bill payment", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6" },
+    { href: "/beneficiaries", label: "Beneficiaries", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 14v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
+    { href: "/profile", label: "My profile", icon: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" },
     { href: "/notifications", label: "Notifications", icon: "M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" },
   ],
   OPERATIONS: [
@@ -21,6 +23,8 @@ const navByRole: Record<string, { href: string; label: string; icon: string }[]>
     { href: "/dashboard", label: "Overview", icon: "M3 10.5 12 3l9 7.5V21H3V10.5Z" },
     { href: "/ops", label: "Applications", icon: "M9 12h6m-6 4h6M7 3h7l5 5v13H7z" },
     { href: "/admin/accounts", label: "Accounts", icon: "M3 7h18v10H3V7Zm3 3h4m4 4h2" },
+    { href: "/admin/transactions", label: "Transactions", icon: "M4 7h16M4 12h16M4 17h10M18 15l3 3-3 3" },
+    { href: "/admin/users", label: "Users", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 14v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
     { href: "/admin/audit", label: "Audit logs", icon: "M12 3v18M3 12h18" },
     { href: "/notifications", label: "Notifications", icon: "M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0" },
   ],
@@ -52,12 +56,22 @@ export default function DashboardShell({ user, children, title, subtitle, action
   }
   return (
     <div className="min-h-screen bg-[#F4F6FA] text-slate-900">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-white focus:text-[#012169] focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg focus:font-bold">
+        Skip to main content
+      </a>
       <div className="bg-mesh" />
       <div className="bg-grid" />
       <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
         <div className="min-h-[64px] sm:h-[76px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            <button className="md:hidden inline-flex items-center justify-center w-10 h-10 border border-slate-200 rounded-xl text-slate-700 bg-white shrink-0" onClick={()=>setOpen(v=>!v)} aria-label="Open menu">
+            <button
+              type="button"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 border border-slate-200 rounded-xl text-slate-700 bg-white shrink-0"
+              onClick={()=>setOpen(v=>!v)}
+              aria-expanded={open}
+              aria-controls="app-sidebar"
+              aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+            >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
             <Link href="/dashboard" className="flex items-center gap-2 sm:gap-3 no-underline hover:no-underline min-w-0">
@@ -97,12 +111,12 @@ export default function DashboardShell({ user, children, title, subtitle, action
 
       <div className="flex">
         {open && <button className="fixed inset-0 bg-slate-900/20 z-20 md:hidden" aria-label="Close menu" onClick={()=>setOpen(false)} />}
-        <aside className={`w-[85vw] max-w-[290px] md:w-[290px] bg-white/80 backdrop-blur-sm border-r border-slate-200/80 min-h-[calc(100vh-64px)] sm:min-h-[calc(100vh-76px)] overflow-y-auto overscroll-contain ${open ? 'fixed top-[64px] sm:top-[76px] left-0 bottom-0 z-30 block shadow-xl' : 'hidden'} md:block md:sticky md:top-[76px] md:self-start`}>
+        <aside id="app-sidebar" className={`w-[85vw] max-w-[290px] md:w-[290px] bg-white/80 backdrop-blur-sm border-r border-slate-200/80 min-h-[calc(100vh-64px)] sm:min-h-[calc(100vh-76px)] overflow-y-auto overscroll-contain ${open ? 'fixed top-[64px] sm:top-[76px] left-0 bottom-0 z-30 block shadow-xl' : 'hidden'} md:block md:sticky md:top-[76px] md:self-start`}>
           <div className="p-5">
             <div className="px-3 pb-3 mb-2 border-b border-slate-200">
               <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-500">Menu</div>
             </div>
-            <nav className="space-y-1.5">
+            <nav className="space-y-1.5" aria-label="Main navigation">
               {nav.map((item) => {
                 const active = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
                 return (
@@ -110,6 +124,7 @@ export default function DashboardShell({ user, children, title, subtitle, action
                     key={item.href}
                     href={item.href}
                     onClick={()=>setOpen(false)}
+                    aria-current={active ? "page" : undefined}
                     className={`nav-link flex items-center gap-3 px-3 py-3 rounded-xl text-[14px] font-semibold no-underline hover:no-underline transition-all border ${active ? 'nav-link-active shadow-[0_8px_20px_-6px_rgba(1,33,105,0.45)]' : ''}`}
                   >
                     <span><Icon d={item.icon} /></span>
@@ -129,7 +144,7 @@ export default function DashboardShell({ user, children, title, subtitle, action
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
             <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-5 sm:mb-7">
               <div className="min-w-0">
