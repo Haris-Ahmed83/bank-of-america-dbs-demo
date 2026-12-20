@@ -34,6 +34,17 @@ export default function RegisterPage() {
     const res = await fetch('/api/auth/register', { method:'POST', body: payload });
     const data = await res.json(); setLoading(false);
     if (!res.ok) { setError(data.error || 'Registration failed'); return; }
+    if (data.requiresEmailVerification) {
+      try {
+        sessionStorage.setItem('dbs_verify', JSON.stringify({
+          email: data.user?.email || form.email,
+          demoOtp: data.demoOtp || '',
+          message: data.verificationMessage || '',
+        }));
+      } catch {}
+      router.push(`/verify-email?email=${encodeURIComponent(data.user?.email || form.email)}`);
+      return;
+    }
     router.push('/dashboard'); router.refresh();
   }
   return (

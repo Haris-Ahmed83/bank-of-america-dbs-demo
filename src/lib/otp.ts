@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import bcrypt from "bcryptjs";
 
-export async function createOtp(userId: string, purpose: "LOGIN" | "TRANSFER", meta?: unknown) {
+export async function createOtp(userId: string, purpose: "LOGIN" | "TRANSFER" | "EMAIL_VERIFY", meta?: unknown) {
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const codeHash = await bcrypt.hash(code, 8);
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000);

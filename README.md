@@ -75,10 +75,37 @@ Live demo: <https://bank-of-america-dbs-demo.containers.snapdeploy.app>
 The public repository `https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo` is connected to **SnapDeploy** and deployed from `Dockerfile` (2-stage build, fits the free Small 512 MB container limit of 2 stages). Every push to `main` triggers a redeploy.
 
 - Free plan: 1 container, 512 MB RAM, 100 hours/month, no credit card; sleeps after ~15 minutes idle and wakes on the next request (~60–90 s).
-- Runtime env: `AUTH_SECRET` (fixed secret), `NODE_ENV=production`.
+- Runtime env: `AUTH_SECRET` (fixed secret), `NODE_ENV=production`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `EMAIL_DEMO_MODE`.
 - On boot the entrypoint runs `prisma db push --skip-generate`, starts Next.js on `$PORT`, and seeds the demo data through `/api/admin/seed`.
 - Free containers have ephemeral disk, so the SQLite database (`/data/demo.db`) and uploaded files reset to the seeded demo state after restarts or redeploys.
 - Deploy API: `POST https://snapdeploy.dev/api/mobile/deploy` with header `X-API-Key: <SNAPDEPLOY_API_KEY>` and JSON `{ "repo": "Haris-Ahmed83/bank-of-america-dbs-demo", "name": "bank-of-america-dbs-demo", "branch": "main", "size": "small", "env": { "AUTH_SECRET": "...", "NODE_ENV": "production" } }`.
+
+## Email verification (OTP via Brevo)
+
+New customers must verify their email address with a 6-digit code before they can sign in. Seeded demo accounts (`ali@dbs.pk`, `sara@dbs.pk`, `ops@dbs.pk`, `admin@dbs.pk`) are pre-verified so the demo logins keep working.
+
+Flow:
+
+1. `POST /api/auth/register` creates the account (unverified) and sends a code; it no longer starts a session.
+2. `POST /api/auth/email-otp` sends/resends a code (60 second cooldown, max 5 per hour per account, max 12 per hour per IP).
+3. `POST /api/auth/verify-email` checks the code (5 minute expiry, 5 attempts, single use), marks the email verified and starts the session.
+4. Unverified customers trying to sign in get `EMAIL_NOT_VERIFIED` and are redirected to `/verify-email`.
+5. `/profile` shows the email verification badge.
+
+Provider: **Brevo transactional email API** (free plan: 300 emails/day, no card).
+
+| Variable | Example | Notes |
+| --- | --- | --- |
+| `BREVO_API_KEY` | `xkeysib-...` | Brevo API key; never commit it |
+| `EMAIL_FROM` | `you@example.com` | Must be a verified sender in Brevo |
+| `EMAIL_FROM_NAME` | `DBS Demo Bank` | Display name on the email |
+| `EMAIL_DEMO_MODE` | `true` / `false` | `true` skips Brevo and shows the code on screen/console (useful locally); `false` sends real email |
+
+Brevo setup notes:
+
+- Add the sender under **Senders & Domains** and click the verification link.
+- If **Security → Authorised IPs** is enabled, requests from other IPs (including this computer and the SnapDeploy container) get `401 unrecognised IP address`. Disable the IP restriction or allow the server IPs before switching `EMAIL_DEMO_MODE` to `false`.
+- Without a custom domain, mail is sent from the verified sender address and may land in spam. For better deliverability, verify a domain in Brevo and use it in `EMAIL_FROM`.
 
 ## Deploy on Hugging Face Spaces
 

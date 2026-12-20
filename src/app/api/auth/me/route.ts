@@ -8,7 +8,7 @@ export async function GET() {
   if (!user) return NextResponse.json({ user: null }, { status: 200 });
   const full = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { id: true, email: true, fullName: true, role: true, phone: true, cnic: true, dob: true, address: true, avatarPath: true, createdAt: true, updatedAt: true },
+    select: { id: true, email: true, fullName: true, role: true, phone: true, cnic: true, dob: true, address: true, avatarPath: true, emailVerifiedAt: true, createdAt: true, updatedAt: true },
   });
   if (!full) return NextResponse.json({ user: null }, { status: 200 });
   const { avatarPath, updatedAt, ...profile } = full;

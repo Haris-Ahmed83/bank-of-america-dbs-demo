@@ -29,7 +29,13 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
     const res = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
-    if (!res.ok) { setError((data as any).error || 'Invalid credentials. Please check your email and password.'); return; }
+    if (!res.ok) {
+      if ((data as any).code === "EMAIL_NOT_VERIFIED") {
+        router.push(`/verify-email?email=${encodeURIComponent((data as any).email || email)}&send=1`);
+        return;
+      }
+      setError((data as any).error || 'Invalid credentials. Please check your email and password.'); return;
+    }
     router.push('/dashboard'); router.refresh();
   }
 

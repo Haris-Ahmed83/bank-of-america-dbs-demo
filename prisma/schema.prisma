@@ -16,6 +16,7 @@ model User {
   dob            DateTime?
   address        String?
   avatarPath     String? // local path to uploaded profile photo
+  emailVerifiedAt DateTime? // set when the email OTP is confirmed
   passwordHash   String
   role           String   @default("CUSTOMER") // CUSTOMER, OPERATIONS, ADMIN
   status         String   @default("ACTIVE") // ACTIVE, LOCKED
@@ -45,7 +46,7 @@ model Session {
 model OtpCode {
   id         String   @id @default(cuid())
   userId     String
-  purpose    String   // LOGIN, TRANSFER
+  purpose    String   // LOGIN, TRANSFER, EMAIL_VERIFY
   codeHash   String
   expiresAt  DateTime
   consumedAt DateTime?

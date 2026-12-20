@@ -14,6 +14,7 @@ type User = {
   dob?: string | null;
   address?: string | null;
   avatarUrl?: string | null;
+  emailVerifiedAt?: string | null;
   createdAt?: string;
 };
 
@@ -96,6 +97,13 @@ export default function ProfilePage() {
           <div className="text-center mt-4">
             <div className="font-bold text-slate-900">{user.fullName}</div>
             <div className="text-sm text-slate-500 mt-1">{user.email}</div>
+            <div className="mt-2 flex justify-center">
+              {user.emailVerifiedAt ? (
+                <span className="badge badge-green">Email verified</span>
+              ) : (
+                <Link href={`/verify-email?email=${encodeURIComponent(user.email)}&send=1`} className="badge badge-amber no-underline">Verify email</Link>
+              )}
+            </div>
           </div>
           <input
             ref={inputRef}
@@ -121,7 +129,7 @@ export default function ProfilePage() {
         <div className="card p-6 lg:col-span-2">
           <div className="flex items-center justify-between gap-3 mb-5">
             <h2 className="section-title">Personal information</h2>
-            <span className="badge badge-blue">Verified profile</span>
+            <span className={`badge ${user.emailVerifiedAt ? "badge-green" : "badge-amber"}`}>{user.emailVerifiedAt ? "Email verified" : "Email not verified"}</span>
           </div>
           <div className="grid sm:grid-cols-2 gap-x-6 gap-y-5">
             {fields.map((f) => (

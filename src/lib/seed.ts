@@ -4,10 +4,16 @@ import bcrypt from "bcryptjs";
 export async function seedDemoData() {
   const ensureUser = async (data: { fullName: string; email: string; phone?: string; cnic?: string; dob?: Date; address?: string; password: string; role: string }) => {
     const exists = await prisma.user.findUnique({ where: { email: data.email } });
-    if (exists) return exists;
+    if (exists) {
+      // Demo accounts are pre-verified so existing credentials keep working.
+      if (!exists.emailVerifiedAt) {
+        return prisma.user.update({ where: { id: exists.id }, data: { emailVerifiedAt: new Date() } });
+      }
+      return exists;
+    }
     const passwordHash = await bcrypt.hash(data.password, 10);
     const { password, ...rest } = data;
-    return prisma.user.create({ data: { ...rest, passwordHash } as any });
+    return prisma.user.create({ data: { ...rest, passwordHash, emailVerifiedAt: new Date() } as any });
   };
 
   const admin = await ensureUser({ fullName: "System Admin", email: "admin@dbs.pk", phone: "03000000001", password: "Admin@123", role: "ADMIN" });

@@ -20,6 +20,13 @@ export async function POST(req: Request) {
       await audit({ actorId: user.id, actorRole: user.role, action: "LOGIN_FAILED", entityType: "User", entityId: user.id, details: { failedLogins: failed } });
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
+    if (user.role === "CUSTOMER" && !user.emailVerifiedAt) {
+      return NextResponse.json({
+        error: "Please verify your email address before signing in. We can send you a new verification code.",
+        code: "EMAIL_NOT_VERIFIED",
+        email: user.email,
+      }, { status: 403 });
+    }
     await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0 } });
     await createSession(user.id);
     await audit({ actorId: user.id, actorRole: user.role, action: "LOGIN_SUCCESS", entityType: "User", entityId: user.id });

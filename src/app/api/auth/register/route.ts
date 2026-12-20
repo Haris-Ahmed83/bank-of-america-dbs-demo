@@ -1,8 +1,8 @@
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSession } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { avatarUrlFor, deleteAvatarFile, storeAvatar, validateAvatar } from "@/lib/avatar";
+import { issueEmailOtp } from "@/lib/email-verification";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 
@@ -62,7 +62,16 @@ export async function POST(req: Request) {
     }
 
     await audit({ actorId: user.id, actorRole: user.role, action: "CUSTOMER_REGISTERED", entityType: "User", entityId: user.id, details: { email: user.email, profilePhoto: Boolean(avatarFile) } });
-    await createSession(user.id);
+
+    // Send the email verification code. Registration succeeds even if the mail
+    // provider is temporarily unavailable; the customer can resend from /verify-email.
+    let otp: Awaited<ReturnType<typeof issueEmailOtp>> | null = null;
+    try {
+      otp = await issueEmailOtp({ id: user.id, email: user.email, fullName: user.fullName });
+    } catch (err) {
+      console.error("Failed to issue verification code on registration:", err);
+    }
+
     return NextResponse.json({
       user: {
         id: user.id,
@@ -71,6 +80,12 @@ export async function POST(req: Request) {
         role: user.role,
         avatarUrl: avatarFile ? avatarUrlFor(user.id) : null,
       },
+      requiresEmailVerification: true,
+      emailSent: Boolean(otp && otp.ok && otp.sent),
+      demoOtp: otp && otp.ok ? otp.demoOtp : undefined,
+      verificationMessage: otp && otp.ok
+        ? (otp.sent ? `We sent a 6-digit verification code to ${user.email}.` : "Demo mode: use the verification code shown on the next screen.")
+        : "Your account was created, but the verification email could not be sent yet. Use Resend code on the next screen.",
     });
   } catch (e: any) {
     if (storedAvatar) await deleteAvatarFile(storedAvatar);
