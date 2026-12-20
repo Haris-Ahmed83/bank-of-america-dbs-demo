@@ -68,6 +68,21 @@ Environment variables:
 
 The container applies the Prisma schema, seeds the demo data, and starts Next.js on port `7860`.
 
+## Deploy on Render (free Docker web service)
+
+The repository includes a Render Blueprint (`render.yaml`) that creates a free Docker web service on port `$PORT` (Render injects `PORT`). The container applies the Prisma schema, seeds the demo data and starts Next.js.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo)
+
+Or via the Render API / dashboard:
+
+1. Create a new **Web Service** from the public repository `https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo`.
+2. Runtime: **Docker**; Dockerfile path: `./Dockerfile`; plan: **Free**.
+3. Set `AUTH_SECRET` to any long random string (the Blueprint generates one automatically).
+4. Deploy. Render sets `PORT`; SQLite lives at `/data/demo.db` inside the container (ephemeral on the free plan) and demo data is seeded automatically.
+
+On the free plan the service sleeps after 15 minutes without traffic and wakes on the next request (~1 minute). The database resets to the seeded demo data whenever the service restarts or redeploys.
+
 ## Deploy on Hugging Face Spaces
 
 1. Create a new **Docker** Space (blank template) under your account.

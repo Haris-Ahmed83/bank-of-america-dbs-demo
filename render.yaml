@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: bank-of-america-dbs-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /login
+    autoDeploy: true
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
