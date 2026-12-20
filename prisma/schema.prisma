@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  phone          String?
+  fullName       String
+  cnic           String?  @unique
+  dob            DateTime?
+  address        String?
+  avatarPath     String? // local path to uploaded profile photo
+  passwordHash   String
+  role           String   @default("CUSTOMER") // CUSTOMER, OPERATIONS, ADMIN
+  status         String   @default("ACTIVE") // ACTIVE, LOCKED
+  failedLogins   Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  sessions       Session[]
+  applications   AccountApplication[] @relation("Applicant")
+  reviews        ApplicationReview[]  @relation("Reviewer")
+  beneficiaries  Beneficiary[]
+  transfersFrom  TransferRequest[]    @relation("TransferCustomer")
+  notifications  Notification[]
+  auditLogs      AuditLog[]           @relation("Actor")
+  otps           OtpCode[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OtpCode {
+  id         String   @id @default(cuid())
+  userId     String
+  purpose    String   // LOGIN, TRANSFER
+  codeHash   String
+  expiresAt  DateTime
+  consumedAt DateTime?
+  attempts   Int      @default(0)
+  meta       String?  // JSON (e.g. transfer payload hash)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AccountApplication {
+  id              String   @id @default(cuid())
+  applicationNo   String   @unique
+  userId          String
+  accountType     String   @default("SAVINGS")
+  fullName        String
+  cnic            String
+  dob             DateTime
+  phone           String
+  email           String
+  address         String
+  status          String   @default("DRAFT")
+  // DRAFT, SUBMITTED, KYC_PENDING, KYC_VERIFIED, KYC_FAILED, UNDER_REVIEW, APPROVED, REJECTED, INFO_REQUESTED, ACCOUNT_CREATED, ACTIVE
+  kycStatus       String   @default("NOT_STARTED") // NOT_STARTED, PENDING, VERIFIED, FAILED
+  kycReference    String?
+  kycCheckedAt    DateTime?
+  remarks         String?
+  cbsCustomerId   String?
+  cbsAccountId    String?
+  accountNumber   String?
+  submittedAt     DateTime?
+  decidedAt       DateTime?
+  activatedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user            User     @relation("Applicant", fields: [userId], references: [id])
+  documents       ApplicationDocument[]
+  reviews         ApplicationReview[]
+  statusHistory   ApplicationStatusHistory[]
+}
+
+model ApplicationDocument {
+  id            String   @id @default(cuid())
+  applicationId String
+  docType       String   // CNIC_FRONT, CNIC_BACK
+  fileName      String
+  filePath      String
+  mimeType      String
+  uploadedAt    DateTime @default(now())
+  application   AccountApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model ApplicationReview {
+  id            String   @id @default(cuid())
+  applicationId String
+  reviewerId    String
+  action        String   // APPROVE, REJECT, REQUEST_INFO, NOTE
+  remarks       String?
+  createdAt     DateTime @default(now())
+  application   AccountApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  reviewer      User     @relation("Reviewer", fields: [reviewerId], references: [id])
+}
+
+model ApplicationStatusHistory {
+  id            String   @id @default(cuid())
+  applicationId String
+  fromStatus    String?
+  toStatus      String
+  note          String?
+  actorId       String?
+  createdAt     DateTime @default(now())
+  application   AccountApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+// Mock Core Banking System tables (authoritative for balances/transactions)
+model CbsAccount {
+  id            String   @id @default(cuid())
+  accountNumber String   @unique
+  customerId    String
+  userId        String?  // link to DBS user for demo
+  accountType   String   @default("SAVINGS")
+  currency      String   @default("PKR")
+  balance       Int      @default(0) // minor units (paisa) for accuracy
+  availableBalance Int   @default(0)
+  status        String   @default("ACTIVE") // ACTIVE, BLOCKED, CLOSED
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  outgoing      CbsTransaction[] @relation("FromAccount")
+  incoming      CbsTransaction[] @relation("ToAccount")
+  beneficiaries Beneficiary[]
+}
+
+model Beneficiary {
+  id               String   @id @default(cuid())
+  userId           String
+  nickname         String
+  accountNumber    String
+  accountTitle     String
+  bankName         String   @default("DBS Bank (Same Bank)")
+  cbsAccountId     String?
+  status           String   @default("ACTIVE")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cbsAccount       CbsAccount? @relation(fields: [cbsAccountId], references: [id])
+
+  @@unique([userId, accountNumber])
+}
+
+model TransferRequest {
+  id               String   @id @default(cuid())
+  idempotencyKey   String
+  userId           String
+  fromAccountId    String
+  toAccountNumber  String
+  toAccountTitle   String
+  amount           Int      // paisa
+  currency         String   @default("PKR")
+  note             String?
+  status           String   @default("CREATED")
+  // CREATED, OTP_PENDING, AUTHORIZED, SUBMITTED_TO_CBS, COMPLETED, FAILED, REVERSED, PENDING_RECONCILIATION
+  cbsTransactionId String?
+  failureReason    String?
+  otpVerifiedAt    DateTime?
+  submittedAt      DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user             User       @relation("TransferCustomer", fields: [userId], references: [id])
+  statusHistory    TransferStatusHistory[]
+
+  @@unique([userId, idempotencyKey])
+}
+
+model TransferStatusHistory {
+  id         String   @id @default(cuid())
+  transferId String
+  fromStatus String?
+  toStatus   String
+  note       String?
+  createdAt  DateTime @default(now())
+  transfer   TransferRequest @relation(fields: [transferId], references: [id], onDelete: Cascade)
+}
+
+model CbsTransaction {
+  id              String   @id @default(cuid())
+  reference       String   @unique
+  type            String   // TRANSFER_CREDIT, TRANSFER_DEBIT, ADJUSTMENT
+  fromAccountId   String?
+  toAccountId     String?
+  amount          Int
+  currency        String   @default("PKR")
+  status          String   @default("POSTED") // POSTED, FAILED, REVERSED
+  description     String?
+  createdAt       DateTime @default(now())
+  fromAccount     CbsAccount? @relation("FromAccount", fields: [fromAccountId], references: [id])
+  toAccount       CbsAccount? @relation("ToAccount", fields: [toAccountId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  message   String
+  channel   String   @default("IN_APP")
+  status    String   @default("SENT") // SENT, FAILED
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorRole  String?
+  action     String
+  entityType String
+  entityId   String?
+  details    String?  // JSON
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("Actor", fields: [actorId], references: [id])
+}

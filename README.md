@@ -1,36 +1,78 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+---
+title: Bank of America Digital Banking Demo
+emoji: 🏦
+colorFrom: blue
+colorTo: red
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Next.js + Prisma mock digital banking demo
+---
 
-## Getting Started
+# Bank of America — Digital Banking (Demo)
 
-First, run the development server:
+A responsive, full-stack digital banking demo built with **Next.js (App Router) + TypeScript + Prisma + SQLite + Tailwind CSS**, with mocked core-banking, identity/KYC, OTP and notification services.
+
+> This is a demonstration app with mock banking services. It is not a real bank and must not be used with real financial data.
+
+## Demo accounts
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Customer (Ali Khan) | `ali@dbs.pk` | `Ali@12345` |
+| Customer (Sara Ahmed) | `sara@dbs.pk` | `Sara@12345` |
+| Operations | `ops@dbs.pk` | `Ops@12345` |
+| Admin | `admin@dbs.pk` | `Admin@123` |
+
+Ali's bank account ID: `PKDBS1000000001` (Savings, PKR 150,000)  
+Sara's bank account ID: `PKDBS2000000001` (Current, PKR 250,000)
+
+Use Ali and Sara in two browser sessions/tabs to try same-bank transfers end-to-end (including OTP confirmation, debit/credit in the mock CBS, notifications, and audit logs).
+
+## Features
+
+- Registration with profile photo, login, role-based access (Customer / Operations / Admin)
+- Account opening application, document upload (CNIC front/back), mock KYC verification, operations review and approval
+- Mock CBS account creation and activation on approval
+- Beneficiaries, bank-ID based transfers with idempotency and OTP confirmation
+- Transfer history, in-app notifications, audit logs
+- Admin account management (add balance, freeze/unfreeze, close, delete)
+- Mobile-optimized UI
+
+## Run locally
 
 ```bash
+npm install
+npx prisma db push
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3001>. Demo data is seeded automatically on first dashboard load (or via `GET /api/admin/seed`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run with Docker
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+docker build -t dbs-demo .
+docker run -p 7860:7860 -v dbs_data:/data dbs-demo
+```
 
-## Learn More
+Open <http://localhost:7860>.
 
-To learn more about Next.js, take a look at the following resources:
+Environment variables:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | `file:/data/demo.db` | SQLite database location; `/data` is the persistent storage mount on Hugging Face Spaces |
+| `AUTH_SECRET` | random per container | Set a fixed value in Space secrets to keep sessions valid across restarts |
+| `PORT` | `7860` | Must match the Space `app_port` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The container applies the Prisma schema, seeds the demo data, and starts Next.js on port `7860`.
 
-## Deploy on Vercel
+## Deploy on Hugging Face Spaces
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Create a new **Docker** Space (blank template) under your account.
+2. Push this repository to the Space remote (`main` branch).
+3. The Space builds from `Dockerfile`, exposes port `7860`, and runs the app.
+4. Optional: add `AUTH_SECRET` as a Space secret and enable persistent storage so the SQLite database and uploaded files survive restarts.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Note: without persistent storage, the demo database resets to the seeded demo state whenever the Space restarts or rebuilds. Profile photos and uploaded documents are stored on local disk (`.data/uploads`) and are also reset on restart.

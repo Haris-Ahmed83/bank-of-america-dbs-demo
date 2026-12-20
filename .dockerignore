@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+.data
+prisma/dev.db
+prisma/*.db
+prisma/*.db-journal
+npm-debug.log*
+AGENTS.md
+.agents
+.claude
+.cursor
+.devin
+scripts
