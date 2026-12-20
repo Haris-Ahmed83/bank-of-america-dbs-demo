@@ -68,20 +68,17 @@ Environment variables:
 
 The container applies the Prisma schema, seeds the demo data, and starts Next.js on port `7860`.
 
-## Deploy on Render (free Docker web service)
+## Live deployment (SnapDeploy — free Docker host)
 
-The repository includes a Render Blueprint (`render.yaml`) that creates a free Docker web service on port `$PORT` (Render injects `PORT`). The container applies the Prisma schema, seeds the demo data and starts Next.js.
+Live demo: <https://bank-of-america-dbs-demo.containers.snapdeploy.app>
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo)
+The public repository `https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo` is connected to **SnapDeploy** and deployed from `Dockerfile` (2-stage build, fits the free Small 512 MB container limit of 2 stages). Every push to `main` triggers a redeploy.
 
-Or via the Render API / dashboard:
-
-1. Create a new **Web Service** from the public repository `https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo`.
-2. Runtime: **Docker**; Dockerfile path: `./Dockerfile`; plan: **Free**.
-3. Set `AUTH_SECRET` to any long random string (the Blueprint generates one automatically).
-4. Deploy. Render sets `PORT`; SQLite lives at `/data/demo.db` inside the container (ephemeral on the free plan) and demo data is seeded automatically.
-
-On the free plan the service sleeps after 15 minutes without traffic and wakes on the next request (~1 minute). The database resets to the seeded demo data whenever the service restarts or redeploys.
+- Free plan: 1 container, 512 MB RAM, 100 hours/month, no credit card; sleeps after ~15 minutes idle and wakes on the next request (~60–90 s).
+- Runtime env: `AUTH_SECRET` (fixed secret), `NODE_ENV=production`.
+- On boot the entrypoint runs `prisma db push --skip-generate`, starts Next.js on `$PORT`, and seeds the demo data through `/api/admin/seed`.
+- Free containers have ephemeral disk, so the SQLite database (`/data/demo.db`) and uploaded files reset to the seeded demo state after restarts or redeploys.
+- Deploy API: `POST https://snapdeploy.dev/api/mobile/deploy` with header `X-API-Key: <SNAPDEPLOY_API_KEY>` and JSON `{ "repo": "Haris-Ahmed83/bank-of-america-dbs-demo", "name": "bank-of-america-dbs-demo", "branch": "main", "size": "small", "env": { "AUTH_SECRET": "...", "NODE_ENV": "production" } }`.
 
 ## Deploy on Hugging Face Spaces
 
