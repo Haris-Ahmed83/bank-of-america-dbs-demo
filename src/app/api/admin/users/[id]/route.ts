@@ -30,7 +30,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const freeze = body.action === "FREEZE";
   const updated = await prisma.user.update({
     where: { id },
-    data: freeze ? { status: "LOCKED" } : { status: "ACTIVE", failedLogins: 0 },
+    data: freeze ? { status: "LOCKED", lockedUntil: null } : { status: "ACTIVE", failedLogins: 0, lockedUntil: null },
     select: { id: true, email: true, status: true },
   });
 

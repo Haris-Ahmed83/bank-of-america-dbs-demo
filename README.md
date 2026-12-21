@@ -31,7 +31,8 @@ Use Ali and Sara in two browser sessions/tabs to try same-bank transfers end-to-
 
 ## Features
 
-- Registration with profile photo, login, role-based access (Customer / Operations / Admin)
+- Registration with profile photo, login with show/hide password eye, role-based access (Customer / Operations / Admin)
+- Brute-force protection: 3 wrong passwords temporarily lock sign-in for 3 minutes with a live countdown (admin freeze is separate)
 - Account opening application, document upload (CNIC front/back), mock KYC verification, operations review and approval
 - Mock CBS account creation and activation on approval
 - Beneficiaries (add, edit, delete), transfers to own accounts or saved beneficiaries with idempotency and OTP confirmation
@@ -64,9 +65,11 @@ Environment variables:
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `DATABASE_URL` | `file:/data/demo.db` | SQLite database location; `/data` is the persistent storage mount on Hugging Face Spaces |
-| `AUTH_SECRET` | random per container | Set a fixed value in Space secrets to keep sessions valid across restarts |
-| `PORT` | `7860` | Must match the Space `app_port` |
+| `DATABASE_URL` | `file:/data/demo.db` | SQLite database location (mount a persistent volume at `/data` in Docker) |
+| `AUTH_SECRET` | random per container | Fixed session/encryption secret; also encrypts the remote data snapshot |
+| `HF_TOKEN` | unset | Optional: Hugging Face token with write access to the private snapshot dataset (SnapDeploy persistence) |
+| `HF_DATA_REPO` | `Hariscool/bank-of-america-dbs-demo-data` | Private dataset used for encrypted SQLite + uploads snapshots |
+| `PORT` | `7860` | Application port |
 
 The container applies the Prisma schema, seeds the demo data, and starts Next.js on port `7860`.
 
@@ -77,9 +80,9 @@ Live demo: <https://bank-of-america-dbs-demo.containers.snapdeploy.app>
 The public repository `https://github.com/Haris-Ahmed83/bank-of-america-dbs-demo` is connected to **SnapDeploy** and deployed from `Dockerfile` (2-stage build, fits the free Small 512 MB container limit of 2 stages). Every push to `main` triggers a redeploy.
 
 - Free plan: 1 container, 512 MB RAM, 100 hours/month, no credit card; sleeps after ~15 minutes idle and wakes on the next request (~60–90 s).
-- Runtime env: `AUTH_SECRET` (fixed secret), `NODE_ENV=production`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `EMAIL_DEMO_MODE`.
-- On boot the entrypoint runs `prisma db push --skip-generate`, starts Next.js on `$PORT`, and seeds the demo data through `/api/admin/seed`.
-- Free containers have ephemeral disk, so the SQLite database (`/data/demo.db`) and uploaded files reset to the seeded demo state after restarts or redeploys.
+- Runtime env: `AUTH_SECRET` (fixed secret), `NODE_ENV=production`, `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `EMAIL_DEMO_MODE`, `HF_TOKEN`.
+- On boot the entrypoint restores the latest encrypted snapshot (when `HF_TOKEN` is set), runs `prisma db push --skip-generate`, starts Next.js on `$PORT`, seeds the demo data through `/api/admin/seed`, then runs an encrypted background snapshot sync every few seconds.
+- Free containers have ephemeral disk, so the SQLite database (`/data/demo.db`) and uploaded files would reset on wake/restart/redeploy. To survive that, `scripts/data-sync.mjs` keeps an AES-256-GCM encrypted copy (key derived from `AUTH_SECRET`) of the DB and `.data/uploads` in the private Hugging Face dataset `Hariscool/bank-of-america-dbs-demo-data` and restores it before boot.
 - Deploy API: `POST https://snapdeploy.dev/api/mobile/deploy` with header `X-API-Key: <SNAPDEPLOY_API_KEY>` and JSON `{ "repo": "Haris-Ahmed83/bank-of-america-dbs-demo", "name": "bank-of-america-dbs-demo", "branch": "main", "size": "small", "env": { "AUTH_SECRET": "...", "NODE_ENV": "production" } }`.
 
 ## Email verification (OTP via Brevo)

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const DEMOS = [
@@ -10,6 +10,13 @@ const DEMOS = [
   { label: "Admin", email: "admin@dbs.pk", password: "Admin@123", initials: "AD", grad: "from-[#0047AB] to-[#012169]" },
 ];
 
+function formatCountdown(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
 export default function LoginCard({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -18,14 +25,43 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [lockEmail, setLockEmail] = useState("");
+  const [remaining, setRemaining] = useState(0);
+
+  const isLocked = Boolean(lockedUntil) && remaining > 0 && email.trim().toLowerCase() === lockEmail;
+
+  useEffect(() => {
+    if (!lockedUntil) {
+      setRemaining(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+      setRemaining(left);
+      if (left <= 0) {
+        const lockedFor = lockEmail;
+        setLockedUntil(null);
+        setLockEmail("");
+        setError("");
+        if (lockedFor) setInfo("The 3-minute wait is over. You can try signing in again.");
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => clearInterval(timer);
+  }, [lockedUntil, lockEmail]);
 
   function autofill(d: typeof DEMOS[number]) {
     setEmail(d.email); setPassword(d.password); setError("");
+    setLockedUntil(null); setLockEmail(""); setRemaining(0); setShowPass(false);
     setInfo(`${d.label} credentials loaded. Click "Sign in" to proceed.`);
   }
 
   async function onSubmit(e: React.FormEvent) {
-    e.preventDefault(); setError(""); setInfo(""); setLoading(true);
+    e.preventDefault(); setError(""); setInfo("");
+    if (isLocked) return;
+    setLoading(true);
     const res = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) });
     const data = await res.json().catch(() => ({}));
     setLoading(false);
@@ -34,12 +70,23 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
         router.push(`/verify-email?email=${encodeURIComponent((data as any).email || email)}&send=1`);
         return;
       }
+      if ((data as any).code === "TEMP_LOCKED") {
+        const until = (data as any).lockedUntil
+          ? new Date((data as any).lockedUntil).getTime()
+          : Date.now() + (Number((data as any).retryAfter) || 180) * 1000;
+        setLockedUntil(until);
+        setLockEmail(email.trim().toLowerCase());
+        setRemaining(Math.max(1, Math.ceil((until - Date.now()) / 1000)));
+        setError((data as any).error || "Too many failed login attempts. Please wait 3:00 before trying again.");
+        return;
+      }
       setError((data as any).error || 'Invalid credentials. Please check your email and password.'); return;
     }
+    setLockedUntil(null); setLockEmail(""); setRemaining(0);
     router.push('/dashboard'); router.refresh();
   }
 
-  const demos = compact ? DEMOS.slice(0,2) : DEMOS;
+  const demos = DEMOS;
 
   return (
     <div className="bg-white rounded-3xl shadow-[0_24px_60px_-12px_rgba(1,33,105,0.14),0_0_0_1px_rgba(226,232,240,0.85)] border border-slate-200/70 overflow-hidden relative z-10" id="login-card">
@@ -56,7 +103,18 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
 
-        {error && <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm">{error}</div>}
+        {isLocked ? (
+          <div role="alert" aria-live="polite" className="mb-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm">
+            <div className="font-bold">Too many failed login attempts</div>
+            <div className="mt-1">
+              For your security, sign-in is paused. Please wait{" "}
+              <span className="font-mono font-extrabold tabular-nums">{formatCountdown(remaining)}</span>{" "}
+              before trying again.
+            </div>
+          </div>
+        ) : error ? (
+          <div role="alert" className="mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm">{error}</div>
+        ) : null}
         {info && <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 text-sm">{info}</div>}
 
         <form onSubmit={onSubmit} className="space-y-4 sm:space-y-5">
@@ -66,7 +124,8 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
               </div>
-              <input id="email" type="email" required placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username"
+              <input id="email" type="email" required placeholder="you@example.com" value={email}
+                onChange={e=>{ setEmail(e.target.value); if (error) setError(""); }} autoComplete="username"
                 className="relative z-10 w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:border-[#012169] focus:ring-4 focus:ring-[#012169]/10 outline-none transition-all duration-200" />
             </div>
           </div>
@@ -81,22 +140,29 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
               </Link>
             </div>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 z-20">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
               </div>
               <input id="password" type={showPass ? "text" : "password"} required placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"
                 className="relative z-10 w-full pl-11 pr-12 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:border-[#012169] focus:ring-4 focus:ring-[#012169]/10 outline-none transition-all duration-200" />
-              <button type="button" onClick={()=>setShowPass(v=>!v)} className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-[#012169] transition-colors" aria-label="Toggle password visibility">
+              <button
+                type="button"
+                onClick={() => setShowPass(v => !v)}
+                className="absolute inset-y-0 right-0 z-20 pr-3.5 pl-2 flex items-center text-slate-400 hover:text-[#012169] transition-colors cursor-pointer"
+                aria-label={showPass ? "Hide password" : "Show password"}
+                aria-pressed={showPass}
+                title={showPass ? "Hide password" : "Show password"}
+              >
                 {showPass ? (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                 ) : (
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 )}
               </button>
             </div>
           </div>
-          <button type="submit" disabled={loading} className="btn-navy w-full py-3.5 px-4 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed tracking-wide">
-            <span>{loading ? "Signing in..." : "Sign in"}</span>
+          <button type="submit" disabled={loading || isLocked} className="btn-navy w-full py-3.5 px-4 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed tracking-wide">
+            <span>{loading ? "Signing in..." : isLocked ? `Try again in ${formatCountdown(remaining)}` : "Sign in"}</span>
             {loading && <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>}
           </button>
         </form>
@@ -112,7 +178,7 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
           <span className="text-[11px] font-bold tracking-widest text-slate-500 uppercase">Demo Accounts</span>
           <span className="text-[11px] font-semibold text-[#0047AB]">Click to autofill</span>
         </div>
-        <div className="space-y-2.5">
+        <div className={compact ? "space-y-2" : "space-y-2.5"}>
           {demos.map((d) => (
             <button key={d.email} type="button" onClick={() => autofill(d)}
               className="w-full flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200/90 hover:border-[#012169]/50 hover:bg-blue-50/40 shadow-sm transition-all duration-200 group text-left">

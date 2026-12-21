@@ -43,6 +43,7 @@ export async function POST(req: Request) {
       data: {
         passwordHash,
         failedLogins: 0,
+        lockedUntil: null,
         status: "ACTIVE", // a successful email reset also unlocks a locked account
         // Proving control of the inbox also confirms the email address.
         emailVerifiedAt: user.emailVerifiedAt ?? new Date(),

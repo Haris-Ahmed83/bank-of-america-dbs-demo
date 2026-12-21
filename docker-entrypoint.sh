@@ -11,9 +11,19 @@ fi
 
 # Make sure the SQLite directory and local upload directory exist and are writable.
 DB_PATH="${DATABASE_URL#file:}"
+DB_PATH="${DB_PATH%%\?*}"
 DB_DIR="$(dirname "$DB_PATH")"
 mkdir -p "$DB_DIR" 2>/dev/null || true
 mkdir -p /app/.data/uploads/avatars 2>/dev/null || true
+
+# SnapDeploy free containers reset their filesystem on wake/restart/redeploy.
+# Restore the latest encrypted snapshot (if configured) before touching the DB.
+SYNC_ENABLED=""
+if [ -n "${HF_TOKEN:-}" ] && [ -f "./scripts/data-sync.mjs" ]; then
+  SYNC_ENABLED="1"
+  echo "Restoring latest data snapshot (if available) ..."
+  node --experimental-sqlite ./scripts/data-sync.mjs restore || echo "Restore step failed; continuing."
+fi
 
 echo "Applying Prisma schema to ${DATABASE_URL} ..."
 npx prisma db push --skip-generate
@@ -40,5 +50,15 @@ const port = process.env.PORT || "7860";
 })();
 ' || true
 
-trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true' TERM INT
-wait "$SERVER_PID"
+SYNC_PID=""
+if [ -n "$SYNC_ENABLED" ]; then
+  node --experimental-sqlite ./scripts/data-sync.mjs watch &
+  SYNC_PID=$!
+fi
+
+trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true; [ -z "$SYNC_PID" ] || kill -TERM "$SYNC_PID" 2>/dev/null || true' TERM INT
+wait "$SERVER_PID" || true
+if [ -n "$SYNC_PID" ]; then
+  kill -TERM "$SYNC_PID" 2>/dev/null || true
+  wait "$SYNC_PID" 2>/dev/null || true
+fi

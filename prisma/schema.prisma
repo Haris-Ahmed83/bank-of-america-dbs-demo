@@ -21,6 +21,7 @@ model User {
   role           String   @default("CUSTOMER") // CUSTOMER, OPERATIONS, ADMIN
   status         String   @default("ACTIVE") // ACTIVE, LOCKED
   failedLogins   Int      @default(0)
+  lockedUntil    DateTime? // temporary login lockout after repeated wrong passwords
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
