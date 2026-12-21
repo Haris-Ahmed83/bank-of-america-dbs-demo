@@ -1,6 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSession } from "@/lib/auth";
+import { createSession, accountBlockedMessage } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -34,7 +34,22 @@ export async function POST(req: Request) {
     const body = schema.parse(await req.json());
     const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
     if (!user) return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
-    if (user.status !== "ACTIVE") return NextResponse.json({ error: "Account is locked. Contact support." }, { status: 403 });
+
+    // An administrator can block the whole online-banking account (status LOCKED).
+    // Only reveal the block (and its reason) to someone who knows the password.
+    if (user.status !== "ACTIVE") {
+      const ok = await bcrypt.compare(body.password, user.passwordHash);
+      if (!ok) {
+        return NextResponse.json(
+          { error: "Invalid email or password.", code: "INVALID_CREDENTIALS" },
+          { status: 401 },
+        );
+      }
+      return NextResponse.json(
+        { error: accountBlockedMessage(user.frozenReason), code: "ACCOUNT_BLOCKED" },
+        { status: 403 },
+      );
+    }
 
     // A temporary lock (3 wrong passwords) lasts 3 minutes and then clears itself.
     const now = new Date();

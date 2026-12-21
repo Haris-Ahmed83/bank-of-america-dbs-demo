@@ -44,7 +44,8 @@ export async function POST(req: Request) {
         passwordHash,
         failedLogins: 0,
         lockedUntil: null,
-        status: "ACTIVE", // a successful email reset also unlocks a locked account
+        // An administrator block (status LOCKED) must stay in place until the
+        // admin unfreezes the user, so a password reset never reactivates it.
         // Proving control of the inbox also confirms the email address.
         emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
       },
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
       action: "PASSWORD_RESET_COMPLETED",
       entityType: "User",
       entityId: user.id,
-      details: { email: user.email, unlockedAccount: user.status === "LOCKED" },
+      details: { email: user.email, accountBlocked: user.status !== "ACTIVE" },
     });
     await notify(
       user.id,

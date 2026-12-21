@@ -50,8 +50,32 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (body.action === "FREEZE" || body.action === "UNFREEZE" || body.action === "CLOSE") {
     const status = body.action === "FREEZE" ? "BLOCKED" : body.action === "UNFREEZE" ? "ACTIVE" : "CLOSED";
     const updated = await prisma.cbsAccount.update({ where: { id }, data: { status } });
-    await audit({ actorId: user.id, actorRole: user.role, action: `ADMIN_ACCOUNT_${body.action}`, entityType: "CbsAccount", entityId: id, details: { accountNumber: account.accountNumber, status, reason: body.reason } });
-    if (account.userId) await notify(account.userId, "ACCOUNT", "Account status updated", `Your account ${account.accountNumber} status is now ${status}.`);
+    const reason = body.reason?.trim();
+    await audit({ actorId: user.id, actorRole: user.role, action: `ADMIN_ACCOUNT_${body.action}`, entityType: "CbsAccount", entityId: id, details: { accountNumber: account.accountNumber, status, reason: reason || undefined } });
+    if (account.userId) {
+      if (body.action === "FREEZE") {
+        await notify(
+          account.userId,
+          "ACCOUNT",
+          "Account frozen",
+          `Your account ${account.accountNumber} has been frozen by an administrator.${reason ? ` Reason: ${reason}.` : ""} Transfers, bill payments and other debits are blocked on this account until it is restored.`,
+        );
+      } else if (body.action === "UNFREEZE") {
+        await notify(
+          account.userId,
+          "ACCOUNT",
+          "Account restored",
+          `Your account ${account.accountNumber} has been restored by an administrator. You can use it for transfers, bill payments and other transactions again.`,
+        );
+      } else {
+        await notify(
+          account.userId,
+          "ACCOUNT",
+          "Account closed",
+          `Your account ${account.accountNumber} has been closed by an administrator.${reason ? ` Reason: ${reason}.` : ""} No further transfers, bill payments or debits are allowed on this account.`,
+        );
+      }
+    }
     return NextResponse.json({ account: updated });
   }
 

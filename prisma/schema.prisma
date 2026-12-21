@@ -19,9 +19,10 @@ model User {
   emailVerifiedAt DateTime? // set when the email OTP is confirmed
   passwordHash   String
   role           String   @default("CUSTOMER") // CUSTOMER, OPERATIONS, ADMIN
-  status         String   @default("ACTIVE") // ACTIVE, LOCKED
+  status         String   @default("ACTIVE") // ACTIVE, LOCKED (LOCKED = blocked by an administrator)
+  frozenReason   String?  // optional reason shown to the user when an admin blocks the account
   failedLogins   Int      @default(0)
-  lockedUntil    DateTime? // temporary login lockout after repeated wrong passwords
+  lockedUntil    DateTime? // temporary 3-minute login lockout after repeated wrong passwords
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { createSession } from "@/lib/auth";
+import { createSession, accountBlockedMessage } from "@/lib/auth";
 import { verifyOtp } from "@/lib/otp";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
@@ -18,6 +18,12 @@ export async function POST(req: Request) {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       return NextResponse.json({ error: "Invalid or expired verification code." }, { status: 400 });
+    }
+    if (user.status !== "ACTIVE") {
+      return NextResponse.json(
+        { error: accountBlockedMessage(user.frozenReason), code: "ACCOUNT_BLOCKED" },
+        { status: 403 },
+      );
     }
     if (user.emailVerifiedAt) {
       await createSession(user.id);

@@ -58,3 +58,9 @@ export function requireRole(user: SessionUser | null, roles: string[]) {
   if (!roles.includes(user.role)) return { ok: false as const, status: 403, error: "Forbidden" };
   return { ok: true as const };
 }
+
+// Message returned when an administrator has blocked a user account (status LOCKED).
+export function accountBlockedMessage(frozenReason?: string | null) {
+  const reason = frozenReason ? ` Reason: ${frozenReason}.` : "";
+  return `Your account has been blocked by an administrator.${reason} Sign-in, active sessions and banking services are disabled until your access is restored. Please contact support.`;
+}

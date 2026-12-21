@@ -32,14 +32,16 @@ Use Ali and Sara in two browser sessions/tabs to try same-bank transfers end-to-
 ## Features
 
 - Registration with profile photo, login with show/hide password eye, role-based access (Customer / Operations / Admin)
-- Brute-force protection: 3 wrong passwords temporarily lock sign-in for 3 minutes with a live countdown (admin freeze is separate)
+- Brute-force protection: 3 wrong passwords temporarily lock sign-in for 3 minutes with a live countdown (admin block is separate and does not expire)
+- Admin user block: blocking a user (with an optional reason) signs them out immediately, disables login and all banking APIs for their existing session, shows a clear "Account blocked" notice with the reason on the login screen, and sends an in-app notification. A password reset or email verification does not lift an admin block — only an admin "Unblock" restores access (which also records an "Account restored" notification).
+- Admin account freeze/close: frozen or closed accounts immediately reject transfers and bill payments, and the customer receives an in-app notification with the reason.
 - Account opening application, document upload (CNIC front/back), mock KYC verification, operations review and approval
 - Mock CBS account creation and activation on approval
 - Beneficiaries (add, edit, delete), transfers to own accounts or saved beneficiaries with idempotency and OTP confirmation
 - Bill payments and mobile top-ups (demo billers)
 - Transaction history with search and date/amount/type filters, printable/PDF receipts, account details and PDF/CSV statements
 - Transfer history, in-app notifications, audit logs
-- Admin account management (add balance, freeze/unfreeze, close, delete), user management (freeze/unfreeze users) and transaction monitoring
+- Admin account management (add balance, freeze/unfreeze with reason, close, delete), user management (block/unblock users with reason) and transaction monitoring
 - Mobile-optimized UI
 
 ## Run locally

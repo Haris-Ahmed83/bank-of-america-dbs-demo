@@ -28,6 +28,7 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const [lockEmail, setLockEmail] = useState("");
   const [remaining, setRemaining] = useState(0);
+  const [blockedMessage, setBlockedMessage] = useState("");
 
   const isLocked = Boolean(lockedUntil) && remaining > 0 && email.trim().toLowerCase() === lockEmail;
 
@@ -55,12 +56,14 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
   function autofill(d: typeof DEMOS[number]) {
     setEmail(d.email); setPassword(d.password); setError("");
     setLockedUntil(null); setLockEmail(""); setRemaining(0); setShowPass(false);
+    setBlockedMessage("");
     setInfo(`${d.label} credentials loaded. Click "Sign in" to proceed.`);
   }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault(); setError(""); setInfo("");
     if (isLocked) return;
+    setBlockedMessage("");
     setLoading(true);
     const res = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) });
     const data = await res.json().catch(() => ({}));
@@ -68,6 +71,10 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
     if (!res.ok) {
       if ((data as any).code === "EMAIL_NOT_VERIFIED") {
         router.push(`/verify-email?email=${encodeURIComponent((data as any).email || email)}&send=1`);
+        return;
+      }
+      if ((data as any).code === "ACCOUNT_BLOCKED") {
+        setBlockedMessage((data as any).error || "Your account has been blocked by an administrator. Please contact support.");
         return;
       }
       if ((data as any).code === "TEMP_LOCKED") {
@@ -112,6 +119,21 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
               before trying again.
             </div>
           </div>
+        ) : blockedMessage ? (
+          <div role="alert" aria-live="assertive" className="mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 text-sm">
+            <div className="flex items-start gap-2.5">
+              <svg className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <div className="min-w-0">
+                <div className="font-bold">Account blocked</div>
+                <div className="mt-1 break-words">{blockedMessage}</div>
+                <ul className="mt-2 list-disc pl-4 space-y-0.5 text-[13px] text-rose-700">
+                  <li>Sign-in and any active sessions are disabled.</li>
+                  <li>Transfers, bill payments and account services are unavailable.</li>
+                  <li>Only an administrator can restore access.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         ) : error ? (
           <div role="alert" className="mb-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 text-sm">{error}</div>
         ) : null}
@@ -125,7 +147,7 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
               </div>
               <input id="email" type="email" required placeholder="you@example.com" value={email}
-                onChange={e=>{ setEmail(e.target.value); if (error) setError(""); }} autoComplete="username"
+                onChange={e=>{ setEmail(e.target.value); if (error) setError(""); if (blockedMessage) setBlockedMessage(""); }} autoComplete="username"
                 className="relative z-10 w-full pl-11 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:border-[#012169] focus:ring-4 focus:ring-[#012169]/10 outline-none transition-all duration-200" />
             </div>
           </div>
@@ -143,7 +165,7 @@ export default function LoginCard({ compact = false }: { compact?: boolean }) {
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 z-20">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
               </div>
-              <input id="password" type={showPass ? "text" : "password"} required placeholder="Enter your password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password"
+              <input id="password" type={showPass ? "text" : "password"} required placeholder="Enter your password" value={password} onChange={e=>{ setPassword(e.target.value); if (blockedMessage) setBlockedMessage(""); }} autoComplete="current-password"
                 className="relative z-10 w-full pl-11 pr-12 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm font-medium focus:bg-white focus:border-[#012169] focus:ring-4 focus:ring-[#012169]/10 outline-none transition-all duration-200" />
               <button
                 type="button"

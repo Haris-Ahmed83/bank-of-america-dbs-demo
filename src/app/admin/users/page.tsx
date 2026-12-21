@@ -18,6 +18,7 @@ export default async function AdminUsersPage() {
         phone: true,
         role: true,
         status: true,
+        frozenReason: true,
         emailVerifiedAt: true,
         failedLogins: true,
         createdAt: true,
@@ -29,7 +30,7 @@ export default async function AdminUsersPage() {
   const accountCountMap = new Map(accountCounts.map((c) => [c.userId, c._count._all]));
 
   return (
-    <DashboardShell user={me} title="User management" subtitle="View all registered users and freeze or restore their online banking access (admin only).">
+    <DashboardShell user={me} title="User management" subtitle="View all registered users and block or restore their online banking access (admin only).">
       <div className="card overflow-hidden">
         <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-200/80 bg-white/60 flex items-center justify-between gap-4">
           <div>
@@ -63,14 +64,19 @@ export default async function AdminUsersPage() {
                       {u.phone && <div className="text-xs text-slate-500">{u.phone}</div>}
                     </td>
                     <td>{u.role}</td>
-                    <td><StatusBadge status={u.status} /></td>
+                    <td>
+                      <StatusBadge status={u.status} />
+                      {u.status !== "ACTIVE" && u.frozenReason && (
+                        <div className="text-xs text-rose-700 mt-1 max-w-[180px] break-words">Reason: {u.frozenReason}</div>
+                      )}
+                    </td>
                     <td>{u.emailVerifiedAt ? "Yes" : "No"}</td>
                     <td>{accountCountMap.get(u.id) ?? 0}</td>
                     <td>{u._count.applications}</td>
                     <td>{u.failedLogins}</td>
                     <td className="text-xs text-slate-500 whitespace-nowrap">{formatDate(u.createdAt)}</td>
                     <td>
-                      <UserActions userId={u.id} status={u.status} isSelf={u.id === me.id} name={u.fullName} />
+                      <UserActions userId={u.id} status={u.status} frozenReason={u.frozenReason} isSelf={u.id === me.id} name={u.fullName} />
                     </td>
                   </tr>
                 ))}
@@ -80,7 +86,7 @@ export default async function AdminUsersPage() {
           </div>
         </div>
       </div>
-      <p className="text-xs text-slate-500 mt-4">Freezing a user blocks sign-in immediately and ends their active sessions. Unfreezing restores access and clears failed login attempts.</p>
+      <p className="text-xs text-slate-500 mt-4">Blocking a user immediately disables sign-in and every active session, and fails all banking API requests until an admin unblocks them. The blocked user sees the reason on the login screen and receives an in-app notification; a password reset does not lift an admin block.</p>
     </DashboardShell>
   );
 }

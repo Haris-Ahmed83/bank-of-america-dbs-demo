@@ -17,6 +17,7 @@ export async function GET() {
         phone: true,
         role: true,
         status: true,
+        frozenReason: true,
         emailVerifiedAt: true,
         failedLogins: true,
         createdAt: true,

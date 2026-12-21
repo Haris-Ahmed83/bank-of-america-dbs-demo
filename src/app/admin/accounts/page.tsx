@@ -27,12 +27,17 @@ export default function AdminAccountsPage() {
   }
   useEffect(()=>{ load(); }, []);
 
-  async function act(id: string, action: string, amount?: number) {
+  async function act(id: string, action: string, amount?: number, reason?: string) {
     setErr(""); setMsg(""); setBusy(id+action);
-    const res = await fetch(`/api/admin/accounts/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, amount, reason: 'Admin action from dashboard' }) });
+    const res = await fetch(`/api/admin/accounts/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, amount, reason }) });
     const data = await res.json(); setBusy("");
     if (!res.ok) { setErr(data.error || 'Action failed'); return; }
-    setMsg('Account updated successfully.'); load();
+    setMsg(action === 'FREEZE' ? 'Account frozen. The customer has been notified and can no longer transfer or pay bills from it.' : action === 'CLOSE' ? 'Account closed. The customer has been notified.' : action === 'UNFREEZE' ? 'Account restored. The customer can use it again.' : 'Account updated successfully.'); load();
+  }
+  function freezeOrClose(id: string, action: 'FREEZE' | 'CLOSE') {
+    const reason = window.prompt(`${action === 'FREEZE' ? 'Reason for freezing this account' : 'Reason for closing this account'} (optional, shown to the customer):`, '');
+    if (reason === null) return;
+    act(id, action, undefined, reason.trim() || undefined);
   }
   async function remove(id: string) {
     if (!confirm('Delete this account? This is only allowed for accounts with no transfer history and zero balance.')) return;
@@ -93,11 +98,11 @@ export default function AdminAccountsPage() {
                   <td>
                     <div className="flex flex-wrap gap-2 w-[200px] sm:w-auto sm:min-w-[220px]">
                       {a.status !== 'BLOCKED' ? (
-                        <button className="btn btn-secondary min-h-[34px] px-3 text-xs" disabled={busy===a.id+'FREEZE'} onClick={()=>act(a.id,'FREEZE')}>Freeze</button>
+                        <button className="btn btn-secondary min-h-[34px] px-3 text-xs" disabled={busy===a.id+'FREEZE'} onClick={()=>freezeOrClose(a.id,'FREEZE')}>Freeze</button>
                       ) : (
                         <button className="btn btn-secondary min-h-[34px] px-3 text-xs" disabled={busy===a.id+'UNFREEZE'} onClick={()=>act(a.id,'UNFREEZE')}>Unfreeze</button>
                       )}
-                      {a.status !== 'CLOSED' && <button className="btn btn-secondary min-h-[34px] px-3 text-xs" disabled={busy===a.id+'CLOSE'} onClick={()=>act(a.id,'CLOSE')}>Close</button>}
+                      {a.status !== 'CLOSED' && <button className="btn btn-secondary min-h-[34px] px-3 text-xs" disabled={busy===a.id+'CLOSE'} onClick={()=>freezeOrClose(a.id,'CLOSE')}>Close</button>}
                       <button className="btn btn-danger min-h-[34px] px-3 text-xs" disabled={busy===a.id+'DELETE'} onClick={()=>remove(a.id)}>Delete</button>
                     </div>
                   </td>
@@ -108,7 +113,7 @@ export default function AdminAccountsPage() {
           </table>
         </div>
       </div>
-      <p className="text-xs text-slate-500 mt-4">Note: Deleting is blocked for accounts with transfer history (for audit safety). Use Freeze/Close instead.</p>
+      <p className="text-xs text-slate-500 mt-4">Freezing or closing an account notifies the customer and immediately blocks transfers and bill payments from that account. Deleting is blocked for accounts with transfer history (for audit safety).</p>
     </DashboardShell>
   );
 }
