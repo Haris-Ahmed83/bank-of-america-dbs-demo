@@ -27,29 +27,55 @@ export default function OpsApplicationDetail() {
   }
   useEffect(() => { load(); }, [params.id]);
 
+  async function readJson(res: Response) {
+    const text = await res.text();
+    try { return JSON.parse(text); } catch { return { error: res.ok ? "" : "Server returned an unexpected response. Please try again." }; }
+  }
   async function review(action: 'APPROVE'|'REJECT'|'REQUEST_INFO') {
+    if (action === 'APPROVE' && !initialDepositValid) { setErr('Enter a valid initial deposit (0 or more).'); return; }
     setErr(""); setMsg(""); setLoading(action);
-    const payload: any = { action, remarks };
-    if (action === 'APPROVE') payload.initialDepositPkr = Number(initialDeposit || 0);
-    const res = await fetch(`/api/applications/${params.id}/review`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-    const data = await res.json(); setLoading("");
-    if (!res.ok) { setErr(data.error || 'Action failed'); return; }
-    setMsg(`Action ${action} completed.`); setRemarks(''); load();
+    try {
+      const payload: any = { action, remarks };
+      if (action === 'APPROVE') payload.initialDepositPkr = Number(initialDeposit || 0);
+      const res = await fetch(`/api/applications/${params.id}/review`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await readJson(res);
+      if (!res.ok) { setErr(data.error || 'Action failed'); return; }
+      setMsg(action === 'APPROVE'
+        ? (data.message || `Application approved. Account ${data.accountNumber || ''} is now ACTIVE.`)
+        : `Action ${action} completed.`);
+      setRemarks('');
+      await load();
+    } catch {
+      setErr('Network error. Please check your connection and try again.');
+    } finally {
+      setLoading("");
+    }
   }
   async function runKyc() {
     setErr(""); setMsg(""); setLoading('KYC');
-    const res = await fetch(`/api/applications/${params.id}/kyc`, { method:'POST' });
-    const data = await res.json(); setLoading("");
-    if (!res.ok) { setErr(data.error || 'KYC failed'); return; }
-    setMsg(`KYC completed: ${data.kyc?.status}.`); load();
+    try {
+      const res = await fetch(`/api/applications/${params.id}/kyc`, { method:'POST' });
+      const data = await readJson(res);
+      if (!res.ok) { setErr(data.error || 'KYC failed'); return; }
+      setMsg(`KYC completed: ${data.kyc?.status}.`);
+      await load();
+    } catch {
+      setErr('Network error. Please check your connection and try again.');
+    } finally {
+      setLoading("");
+    }
   }
 
-  if (!user || !app) return <div className="p-8 text-[#5F6B76]">Loading...</div>;
+  if (!user || !app) return <div className={err ? "p-8 text-rose-700" : "p-8 text-[#5F6B76]"} role={err ? "alert" : undefined}>{err || "Loading..."}</div>;
   const canDecide = ['UNDER_REVIEW','SUBMITTED'].includes(app.status);
+  const kycReady = app.kycStatus === 'VERIFIED';
+  const canApprove = canDecide && kycReady;
+  const depositNum = Number(initialDeposit || 0);
+  const initialDepositValid = Number.isFinite(depositNum) && depositNum >= 0 && depositNum <= 10000000;
+  const accountActive = Boolean(app.accountNumber) && app.status === 'ACTIVE';
   return (
     <DashboardShell user={user} title={`Review ${app.applicationNo}`} subtitle="Verify details, KYC, and take an approval decision.">
-      {err && <div className="mb-4 alert alert-error">{err}</div>}
-      {msg && <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 text-sm">{msg}</div>}
+      {msg && <div className="mb-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 text-sm" role="status">{msg}</div>}
       <div className="grid xl:grid-cols-3 gap-6 items-start">
         <div className="xl:col-span-2 space-y-6 min-w-0">
           <div className="card p-4 sm:p-5">
@@ -72,7 +98,7 @@ export default function OpsApplicationDetail() {
               <div className="min-w-0"><div className="text-slate-500">Account type</div><div className="font-medium">{app.accountType}</div></div>
               <div className="sm:col-span-2 min-w-0"><div className="text-slate-500">Address</div><div className="font-medium break-words">{app.address}</div></div>
             </div>
-            {app.accountNumber && <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm"><div className="text-emerald-800">Activated CBS account</div><div className="font-bold text-emerald-900 text-base sm:text-lg break-all">{app.accountNumber}</div></div>}
+            {app.accountNumber && <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm"><div className="text-emerald-800">{accountActive ? 'Active CBS account' : 'Activated CBS account'}</div><div className="font-bold text-emerald-900 text-base sm:text-lg break-all">{app.accountNumber}</div>{accountActive && <div className="text-xs text-emerald-700 mt-1">Status: ACTIVE — visible in the customer&apos;s dashboard and accounts list.</div>}</div>}
           </div>
           <div className="card p-4 sm:p-5">
             <h2 className="font-semibold text-slate-900 mb-4">Documents</h2>
@@ -106,7 +132,10 @@ export default function OpsApplicationDetail() {
               <div className="flex items-center justify-between gap-3"><span className="text-slate-500">Reference</span><span className="font-medium text-right break-all">{app.kycReference || '-'}</span></div>
             </div>
             {['SUBMITTED','KYC_FAILED','KYC_PENDING'].includes(app.status) && (
-              <button className="btn btn-secondary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='KYC'} onClick={runKyc}>{loading==='KYC'?'Running...':'Run identity verification (Mock KYC)'}</button>
+              <button type="button" className="btn btn-secondary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='KYC'} onClick={runKyc}>{loading==='KYC'?'Running...':'Run identity verification (Mock KYC)'}</button>
+            )}
+            {canDecide && !kycReady && (
+              <p className="text-xs text-amber-700 mt-3" role="status">KYC status is {app.kycStatus.replaceAll('_',' ')}. Run identity verification first to unlock approval.</p>
             )}
           </div>
           <div className="card p-5">
@@ -116,12 +145,15 @@ export default function OpsApplicationDetail() {
             <p className="text-xs text-slate-500 mb-4">This amount will be set as the account&apos;s available balance when approved (mock CBS funding).</p>
             <label className="label">Remarks (optional)</label>
             <textarea className="input min-h-[100px] mb-4" value={remarks} onChange={e=>setRemarks(e.target.value)} placeholder="Reason / notes for the customer" />
+            {err && <div role="alert" className="mb-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 px-3 py-2.5 text-sm">{err}</div>}
             <div className="grid grid-cols-1 gap-3">
-              <button className="btn btn-primary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='APPROVE' || !canDecide} onClick={()=>review('APPROVE')}>{loading==='APPROVE'?'Approving...':'Approve & activate account'}</button>
-              <button className="btn btn-secondary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='REQUEST_INFO' || !canDecide} onClick={()=>review('REQUEST_INFO')}>{loading==='REQUEST_INFO'?'Sending...':'Request more info'}</button>
-              <button className="btn btn-danger w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='REJECT' || !canDecide} onClick={()=>review('REJECT')}>{loading==='REJECT'?'Rejecting...':'Reject application'}</button>
+              <button type="button" className="btn btn-primary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='APPROVE' || !canApprove} onClick={()=>review('APPROVE')}>{loading==='APPROVE'?'Approving...':'Approve & activate account'}</button>
+              <button type="button" className="btn btn-secondary w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='REQUEST_INFO' || !canDecide} onClick={()=>review('REQUEST_INFO')}>{loading==='REQUEST_INFO'?'Sending...':'Request more info'}</button>
+              <button type="button" className="btn btn-danger w-full min-h-[44px] justify-center items-center text-center whitespace-normal leading-5 px-4" disabled={loading==='REJECT' || !canDecide} onClick={()=>review('REJECT')}>{loading==='REJECT'?'Rejecting...':'Reject application'}</button>
             </div>
-            {!canDecide && <p className="text-xs text-slate-500 mt-3">Decision actions are available when status is UNDER REVIEW or SUBMITTED.</p>}
+            {canDecide && !kycReady && <p className="text-xs text-amber-700 mt-3">Approval is locked until KYC is VERIFIED. Use the Run identity verification (Mock KYC) button above.</p>}
+            {accountActive && <p className="text-xs text-emerald-700 mt-3">Account {app.accountNumber} is ACTIVE. No further approval is needed.</p>}
+            {!canDecide && !accountActive && <p className="text-xs text-slate-500 mt-3">Decision actions are available when status is UNDER REVIEW or SUBMITTED.</p>}
           </div>
           <div className="card p-5">
             <h2 className="font-semibold text-slate-900 mb-3">Previous reviews</h2>

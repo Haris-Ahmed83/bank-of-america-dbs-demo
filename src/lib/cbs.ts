@@ -1,4 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+
+type DbClient = Prisma.TransactionClient | typeof prisma;
 
 export function makeAccountNumber() {
   const n = Math.floor(10000000 + Math.random() * 90000000);
@@ -15,10 +18,10 @@ export async function getMyCbsAccounts(userId: string) {
 }
 
 // Mock CBS: create account after approval
-export async function cbsCreateAccount(input: { userId: string; customerId: string; accountType?: string; initialDepositPaisa?: number }) {
+export async function cbsCreateAccount(input: { userId: string; customerId: string; accountType?: string; initialDepositPaisa?: number }, db: DbClient = prisma) {
   const accountNumber = makeAccountNumber();
   const initial = input.initialDepositPaisa ?? 5000000; // default PKR 50,000 for demo
-  const account = await prisma.cbsAccount.create({
+  const account = await db.cbsAccount.create({
     data: {
       accountNumber,
       customerId: input.customerId,
@@ -30,7 +33,7 @@ export async function cbsCreateAccount(input: { userId: string; customerId: stri
       status: "ACTIVE",
     },
   });
-  await prisma.cbsTransaction.create({
+  await db.cbsTransaction.create({
     data: {
       reference: makeRef("OPEN"),
       type: "ADJUSTMENT",

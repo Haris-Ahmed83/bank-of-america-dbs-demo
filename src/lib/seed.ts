@@ -34,6 +34,32 @@ export async function seedDemoData() {
   const app2 = await prisma.accountApplication.findUnique({ where: { applicationNo: "APP-2026-0002" } });
   if (!app2) await prisma.accountApplication.create({ data: { applicationNo: "APP-2026-0002", userId: sara.id, accountType: "CURRENT", fullName: sara.fullName, cnic: sara.cnic!, dob: sara.dob!, phone: sara.phone!, email: sara.email, address: sara.address!, status: "ACTIVE", kycStatus: "VERIFIED", kycReference: "KYC-SEED-SARA", kycCheckedAt: new Date(), cbsCustomerId: saraAcct.customerId, cbsAccountId: saraAcct.id, accountNumber: saraAcct.accountNumber, submittedAt: new Date(), decidedAt: new Date(), activatedAt: new Date() } });
 
+  // Normalize older approved applications (status ACCOUNT_CREATED) whose mock CBS account is already active.
+  const legacyApproved = await prisma.accountApplication.findMany({
+    where: { status: { in: ["ACCOUNT_CREATED", "APPROVED"] }, accountNumber: { not: null }, cbsAccountId: { not: null } },
+    select: { id: true, status: true, cbsAccountId: true, decidedAt: true, activatedAt: true },
+  });
+  for (const legacy of legacyApproved) {
+    const acct = await prisma.cbsAccount.findUnique({ where: { id: legacy.cbsAccountId! } });
+    if (acct && acct.status === "ACTIVE") {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.accountApplication.update({
+          where: { id: legacy.id },
+          data: { status: "ACTIVE", cbsCustomerId: acct.customerId, decidedAt: legacy.decidedAt ?? now, activatedAt: legacy.activatedAt ?? now },
+        }),
+        prisma.applicationStatusHistory.create({
+          data: {
+            applicationId: legacy.id,
+            fromStatus: legacy.status,
+            toStatus: "ACTIVE",
+            note: `Existing active mock CBS account ${acct.accountNumber} confirmed active.`,
+          },
+        }),
+      ]);
+    }
+  }
+
   const b1 = await prisma.beneficiary.findFirst({ where: { userId: ali.id, accountNumber: saraAcct.accountNumber } });
   if (!b1) await prisma.beneficiary.create({ data: { userId: ali.id, nickname: "Sara Ahmed", accountNumber: saraAcct.accountNumber, accountTitle: "Sara Ahmed", bankName: "DBS Bank (Same Bank)", cbsAccountId: saraAcct.id, status: "ACTIVE" } });
   const b2 = await prisma.beneficiary.findFirst({ where: { userId: sara.id, accountNumber: aliAcct.accountNumber } });
